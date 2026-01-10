@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Artifact Lens</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600&display=swap');
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: 'Orbitron', sans-serif;
+  background: radial-gradient(circle at top, #0f172a, #020617);
+  color: #e5e7eb;
+}
+
+header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 28px;
+  background: rgba(15,23,42,0.8);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(99,102,241,.3);
+}
+
+.logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: linear-gradient(135deg,#22d3ee,#a855f7);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 25px #60a5fa;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+header h1 {
+  background: linear-gradient(90deg, #60a5fa, #a855f7, #22d3ee);
+}
+
+#hero { text-align: center; padding: 80px 20px; }
+#hero h2 { font-size: 42px; margin-bottom: 12px; }
+#hero p { color: #94a3b8; margin-bottom: 30px; }
+
+button {
+  background: linear-gradient(135deg,#2563eb,#9333ea);
+  color: white;
+  border: none;
+  padding: 14px 26px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 16px;
+  box-shadow: 0 0 20px rgba(99,102,241,.6);
+  transition: .3s;
+}
+
+button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 35px rgba(168,85,247,.9);
+}
+
+#upload { display: flex; justify-content: center; padding: 30px; }
+
+.upload-card {
+  width: 420px;
+  background: rgba(15,23,42,.7);
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 0 40px rgba(99,102,241,.25);
+  border: 1px solid rgba(99,102,241,.3);
+  text-align: center;
+}
+
+.upload-card img {
+  width: 100%;
+  margin-top: 15px;
+  border-radius: 12px;
+}
+
+#results { display:none; padding:40px 20px; }
+
+.result-grid {
+  max-width: 1100px;
+  margin:auto;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+  gap:22px;
+}
+
+.result-card {
+  background: rgba(15,23,42,.7);
+  border-radius: 16px;
+  padding: 22px;
+  border: 1px solid rgba(99,102,241,.3);
+  box-shadow: 0 0 30px rgba(99,102,241,.25);
+}
+
+.status.real { color:#22c55e }
+.status.fake { color:#ef4444 }
+
+footer {
+  text-align:center;
+  padding:18px;
+  color:#64748b;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">AL</div>
+  <h1>Artifact Lens</h1>
+</header>
+
+<section id="hero">
+  <h2>Detect Fake Images With AI Precision</h2>
+  <p>Advanced artifact analysis for social media verification</p>
+  <button onclick="scrollToUpload()">Start Analysis</button>
+</section>
+
+<section id="upload">
+  <div class="upload-card">
+    <h3>Upload Image</h3>
+    <input type="file" id="imageInput" accept="image/*">
+    <img id="preview" hidden>
+    <br><br>
+    <button onclick="analyzeImage()">Analyze Image</button>
+  </div>
+</section>
+
+<section id="results">
+  <div class="result-grid">
+
+    <div class="result-card status" id="statusCard">
+      <h3 id="statusText"></h3>
+      <p>Confidence: <span id="confidenceText"></span>%</p>
+    </div>
+
+    <div class="result-card">
+      <canvas id="confidenceChart"></canvas>
+    </div>
+
+    <div class="result-card">
+      <h3>AI Attention Heatmap</h3>
+      <img id="heatmapImage" style="width:100%; border-radius:12px; display:none;">
+    </div>
+
+    <div class="result-card">
+      <h3>Analysis Notes</h3>
+      <ul id="reasonList"></ul>
+    </div>
+
+  </div>
+</section>
+
+<footer>Artifact Lens • Cyber AI Lab</footer>
+
+<script>
+let chart;
+
+function scrollToUpload() {
+  document.getElementById("upload").scrollIntoView({ behavior: "smooth" });
+}
+
+const imageInput = document.getElementById("imageInput");
+const preview = document.getElementById("preview");
+
+imageInput.addEventListener("change", () => {
+  const file = imageInput.files[0];
+  if (file) {
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+  }
+});
+
+async function analyzeImage() {
+  const file = imageInput.files[0];
+  if (!file) return alert("Please upload an image");
+
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const response = await fetch("http://127.0.0.1:5000/analyze", {
+    method: "POST",
+    body: formData
+  });
+
+  const data = await response.json();
+  showResults(data);
+}
+
+function showResults(data) {
+  document.getElementById("results").style.display = "block";
+
+  document.getElementById("statusText").innerText = data.label;
+  document.getElementById("confidenceText").innerText = data.confidence;
+
+  const statusCard = document.getElementById("statusCard");
+  statusCard.className = "result-card status";
+  if (data.label.includes("Real")) statusCard.classList.add("real");
+  else statusCard.classList.add("fake");
+
+  const list = document.getElementById("reasonList");
+  list.innerHTML = "";
+  data.reasons.forEach(r => {
+    const li = document.createElement("li");
+    li.innerText = r;
+    list.appendChild(li);
+  });
+
+  const ctx = document.getElementById("confidenceChart").getContext("2d");
+  if (chart) chart.destroy();
+
+  chart = new Chart(ctx, {
+    type: "doughnut",
+    data: {
+      labels: ["Real", "AI Generated"],
+      datasets: [{
+        data: data.raw_scores,
+        backgroundColor: ["#60a5fa", "#22d3ee"]
+      }]
+    }
+  });
+
+  const heatmap = document.getElementById("heatmapImage");
+  if (data.heatmap) {
+    heatmap.src = "data:image/png;base64," + data.heatmap;
+    heatmap.style.display = "block";
+  }
+}
+</script>
+</body>
+</html>
